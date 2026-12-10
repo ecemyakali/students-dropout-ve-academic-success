@@ -7,7 +7,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
@@ -179,23 +179,24 @@ def compute_training_feature_importance(X_train: pd.DataFrame, y_train: pd.Serie
     return importance_df[["Rank", "Feature", "Importance"]]
 
 
-@st.cache_resource
+@st.cache_data
 def evaluate_topk_comparison(
     X_train: pd.DataFrame,
-    X_test: pd.DataFrame,
     y_train: pd.Series,
-    y_test: pd.Series,
     top_features: list[str],
-) -> float:
-    """Compare test accuracy when keeping only top-k features (fit strictly on X_train)."""
-    rf_topk = RandomForestClassifier(
+) -> tuple[float, float]:
+    """Compare 5-fold CV accuracy on X_train only (all features vs. top-k) to avoid test leakage."""
+    cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
+    rf = RandomForestClassifier(
         n_estimators=200,
         random_state=RANDOM_STATE,
         n_jobs=-1,
     )
-    rf_topk.fit(X_train[top_features], y_train)
-    preds = rf_topk.predict(X_test[top_features])
-    return float(accuracy_score(y_test, preds))
+    all_cv_acc = float(cross_val_score(rf, X_train, y_train, cv=cv, scoring="accuracy").mean())
+    topk_cv_acc = float(
+        cross_val_score(rf, X_train[top_features], y_train, cv=cv, scoring="accuracy").mean()
+    )
+    return all_cv_acc, topk_cv_acc
 
 
 # ---------------------------------------------------------------------------
@@ -785,7 +786,7 @@ with tab4:
     top5 = importance_df.head(5)["Feature"].tolist()
     bottom3 = importance_df.tail(3)["Feature"].tolist()
     top15_features = importance_df.head(15)["Feature"].tolist()
-    top15_acc = evaluate_topk_comparison(X_train, X_test, y_train, y_test, top15_features)
+    all_cv_acc, top15_cv_acc = evaluate_topk_comparison(X_train, y_train, top15_features)
 
     st.subheader("Domain Interpretation & Feature Selection Justification")
     st.markdown(
@@ -799,11 +800,12 @@ with tab4:
           **{', '.join(f'`{f}`' for f in bottom3)}**. These attributes are very sparse (e.g.,
           very few students have educational special needs or international status), so they
           rarely provide high-gain splits across the full student population.
-        - **Top-k Selection vs. Full Feature Set & PCA:** Evaluating a Random Forest restricted
-          to only the top 15 features yields a test accuracy of **{top15_acc:.2%}**, compared to
-          **{test_accuracy:.2%}** for our full `ColumnTransformer + RandomForestClassifier`
-          pipeline. Because Random Forest naturally down-weights weak features via random
-          feature subsampling at each split—and 36 features are computationally fast—we keep
+        - **Top-k Selection vs. Full Feature Set & PCA (Training-Set CV Only):** Using 5-fold
+          stratified cross-validation strictly on `(X_train, y_train)` (leaving `X_test`
+          completely untouched), a Random Forest using only the top 15 features achieves a
+          mean CV accuracy of **{top15_cv_acc:.2%}**, compared to **{all_cv_acc:.2%}** using all
+          36 features. Because Random Forest naturally down-weights weak features via random
+          feature subsampling at each split—and 36 features are computationally fast—we retain
           the full feature set in our final pipeline rather than applying aggressive pruning or
           **PCA** (which would combine features into abstract principal components and reduce
           interpretability for academic advisors).
