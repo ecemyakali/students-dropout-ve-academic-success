@@ -1,8 +1,8 @@
 # Predict Students' Dropout and Academic Success
 
 - **Student Name:** Ece Yakali
-- **Student Number:** `[Update with your Student Number]`
-- **Live Streamlit App:** `[Update with your Streamlit Community Cloud URL after deployment]`
+- **Student Number:** 0515230024
+- **Live Streamlit App:** https://.streamlit.app
 - **GitHub Repository:** https://github.com/ecemyakali/students-dropout-ve-academic-success
 
 ---
