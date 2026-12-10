@@ -2,7 +2,7 @@
 
 - **Student Name:** Ece Yakali
 - **Student Number:** 0515230024
-- **Live Streamlit App:** https://.streamlit.app
+- **Live Streamlit App:** https://students-dropout-ve-academic-success-fjbgpsymvxp6zwvavyar4q.streamlit.app/
 - **GitHub Repository:** https://github.com/ecemyakali/students-dropout-ve-academic-success
 
 ---
